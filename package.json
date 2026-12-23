@@ -1,0 +1,10 @@
+{
+  "name": "lista-de-regalos-familia",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lista de regalos para la familia",
+  "dependencies": {
+    "@upstash/redis": "^1.34.0"
+  }
+}

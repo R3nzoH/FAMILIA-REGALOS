@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#7a1f2b" />
+  <title>Lista de Regalos de la Familia</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="hero-emoji" aria-hidden="true">🎄</span>
+      <h1>Lista de Regalos<br /><span>de la Familia</span></h1>
+      <p>Agrega lo que te gustaría recibir. Si es ropa o calzado, no olvides tu talla.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Formulario -->
+    <section class="card form-card" aria-labelledby="form-title">
+      <h2 id="form-title">🎁 Agregar un regalo</h2>
+      <form id="giftForm" novalidate>
+        <label class="field">
+          <span>Tu nombre *</span>
+          <input id="nombre" name="nombre" type="text" maxlength="40" placeholder="Ej: Mamá, Tío Carlos, Sofía" autocomplete="given-name" required />
+        </label>
+
+        <label class="field">
+          <span>¿Qué regalo te gustaría? *</span>
+          <input id="regalo" name="regalo" type="text" maxlength="120" placeholder="Ej: Polera de algodón, audífonos…" required />
+        </label>
+
+        <div class="field">
+          <span>Categoría</span>
+          <div class="chips" id="categorias" role="radiogroup" aria-label="Categoría"></div>
+        </div>
+
+        <div class="field talla-box" id="tallaBox" hidden>
+          <span id="tallaLabel">Talla *</span>
+          <div class="chips small" id="tallaChips"></div>
+          <input id="talla" name="talla" type="text" maxlength="20" placeholder="O escribe tu talla" />
+        </div>
+
+        <div class="row">
+          <label class="field">
+            <span>Color o preferencia</span>
+            <input id="color" name="color" type="text" maxlength="40" placeholder="Ej: azul, negro…" />
+          </label>
+          <label class="field">
+            <span>Link (opcional)</span>
+            <input id="link" name="link" type="url" inputmode="url" maxlength="500" placeholder="https://…" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Notas</span>
+          <textarea id="notas" name="notas" rows="2" maxlength="300" placeholder="Marca, tienda, detalles…"></textarea>
+        </label>
+
+        <p class="form-error" id="formError" role="alert" hidden></p>
+        <button class="btn primary" type="submit" id="submitBtn">Agregar a mi lista</button>
+      </form>
+    </section>
+
+    <!-- Listas -->
+    <section aria-labelledby="lists-title">
+      <div class="lists-head">
+        <h2 id="lists-title">📜 Listas de la familia</h2>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="chips filter" id="filtros"></div>
+      <div id="listas" class="lists">
+        <p class="empty">Cargando regalos…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">Hecho con ❤️ para la familia</footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
