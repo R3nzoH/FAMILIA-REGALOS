@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Lista de regalos para la familia",
   "dependencies": {
-    "@upstash/redis": "^1.34.0"
+    "@upstash/redis": "^1.34.0",
+    "redis": "^6.4.0"
   }
 }

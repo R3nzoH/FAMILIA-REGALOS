@@ -1,9 +1,65 @@
 import { Redis } from "@upstash/redis";
+import { createClient } from "redis";
 
-// Vercel + Upstash crea estas variables al conectar la base de datos.
-const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const redis = url && token ? new Redis({ url, token }) : null;
+// Busca una variable por su nombre exacto o con un prefijo (ej: STORAGE_KV_REST_API_URL).
+function buscarEnv(nombres) {
+  const claves = Object.keys(process.env);
+  for (const n of nombres) {
+    const k = claves.find((c) => c === n) || claves.find((c) => c.endsWith(`_${n}`));
+    if (k && process.env[k]) return process.env[k];
+  }
+  return "";
+}
+
+const restUrl = buscarEnv(["KV_REST_API_URL", "UPSTASH_REDIS_REST_URL"]);
+const restToken = buscarEnv(["KV_REST_API_TOKEN", "UPSTASH_REDIS_REST_TOKEN"]);
+const redisUrl = buscarEnv(["REDIS_URL", "KV_URL"]);
+
+const upstash = restUrl && restToken ? new Redis({ url: restUrl, token: restToken }) : null;
+let tcp = null;
+
+// Devuelve un "almacén" con las 4 operaciones que usa la API,
+// usando Upstash (REST) o una conexión Redis normal (REDIS_URL).
+async function almacen() {
+  if (upstash) {
+    return {
+      hgetall: (k) => upstash.hgetall(k),
+      hset: (k, f, v) => upstash.hset(k, { [f]: v }),
+      hget: (k, f) => upstash.hget(k, f),
+      hdel: (k, f) => upstash.hdel(k, f),
+    };
+  }
+  if (redisUrl) {
+    if (!tcp) {
+      tcp = createClient({
+        url: redisUrl,
+        socket: {
+          connectTimeout: 5000,
+          // Reintenta pocas veces y luego falla, en vez de quedarse colgado.
+          reconnectStrategy: (intentos) => (intentos >= 2 ? new Error("No se pudo conectar a Redis") : 300),
+        },
+      });
+      tcp.on("error", (e) => console.error("Redis:", e.message));
+    }
+    if (!tcp.isOpen) {
+      try {
+        await tcp.connect();
+      } catch (e) {
+        tcp = null; // el próximo intento crea una conexión nueva
+        throw e;
+      }
+    }
+    return {
+      hgetall: (k) => tcp.hGetAll(k),
+      hset: (k, f, v) => tcp.hSet(k, f, v),
+      hget: (k, f) => tcp.hGet(k, f),
+      hdel: (k, f) => tcp.hDel(k, f),
+    };
+  }
+  return null;
+}
+
+const leer = (v) => (typeof v === "string" ? JSON.parse(v) : v);
 
 const KEY = "regalos";
 const CATEGORIAS = ["Ropa", "Calzado", "Tecnología", "Juguetes", "Libros", "Hogar", "Belleza", "Deportes", "Otro"];
@@ -27,17 +83,24 @@ function urlValida(valor) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
-  if (!redis) {
-    return res.status(500).json({
-      error: "Falta conectar la base de datos (Upstash Redis) en Vercel.",
-    });
-  }
-
   try {
+    const redis = await almacen();
+    if (!redis) {
+      // Solo nombres (nunca valores) para ayudar a diagnosticar.
+      const vistas = Object.keys(process.env).filter((k) => /REDIS|KV_|UPSTASH/i.test(k));
+      return res.status(500).json({
+        error:
+          "Falta conectar la base de datos (Upstash Redis) en Vercel. " +
+          (vistas.length
+            ? `Variables encontradas: ${vistas.join(", ")}.`
+            : "No se encontró ninguna variable de base de datos: conecta la base al proyecto y haz Redeploy."),
+      });
+    }
+
     if (req.method === "GET") {
       const data = (await redis.hgetall(KEY)) || {};
       const lista = Object.values(data)
-        .map((v) => (typeof v === "string" ? JSON.parse(v) : v))
+        .map(leer)
         .sort((a, b) => a.creado - b.creado);
       return res.status(200).json(lista);
     }
@@ -68,7 +131,7 @@ export default async function handler(req, res) {
         reservadoPor: "",
         creado: Date.now(),
       };
-      await redis.hset(KEY, { [item.id]: JSON.stringify(item) });
+      await redis.hset(KEY, item.id, JSON.stringify(item));
       return res.status(201).json(item);
     }
 
@@ -77,9 +140,9 @@ export default async function handler(req, res) {
       const { id, reservadoPor } = req.body || {};
       const actual = await redis.hget(KEY, String(id));
       if (!actual) return res.status(404).json({ error: "Regalo no encontrado." });
-      const item = typeof actual === "string" ? JSON.parse(actual) : actual;
+      const item = leer(actual);
       item.reservadoPor = limpiar(reservadoPor, 40);
-      await redis.hset(KEY, { [item.id]: JSON.stringify(item) });
+      await redis.hset(KEY, item.id, JSON.stringify(item));
       return res.status(200).json(item);
     }
 
